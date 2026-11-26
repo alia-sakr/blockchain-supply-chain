@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Supply Chain DApp — DFIN402</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+
+    h1 {
+      text-align: center;
+      color: #333;
+    }
+
+    .section {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      margin-top: 0;
+      color: #444;
+      font-size: 18px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 6px 0 12px 0;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+
+    button {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 5px;
+      font-size: 14px;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    button:hover { background: #45a049; }
+
+    #message {
+      text-align: center;
+      padding: 10px;
+      margin-bottom: 16px;
+      border-radius: 5px;
+      font-size: 14px;
+      display: none;
+    }
+
+    .ok  { background: #d4edda; color: #155724; }
+    .err { background: #f8d7da; color: #721c24; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      background: #4CAF50;
+      color: white;
+      padding: 8px;
+      text-align: left;
+    }
+
+    td {
+      padding: 8px;
+      border-bottom: 1px solid #ddd;
+    }
+
+    tr:hover td { background: #f1f1f1; }
+
+    label { font-size: 13px; color: #555; }
+
+    /* How-to guide */
+    .guide {
+      background: #e8f5e9;
+      border-left: 4px solid #4CAF50;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .guide h2 { color: #2e7d32; margin-top: 0; }
+
+    .guide ol { margin: 0; padding-left: 18px; }
+
+    .guide li { margin-bottom: 8px; font-size: 14px; color: #333; }
+
+    .guide code {
+      background: #c8e6c9;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 13px;
+    }
+
+    .guide .note {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #555;
+      font-style: italic;
+    }
+
+    /* Lifecycle diagram */
+    .lifecycle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 12px 0 4px;
+    }
+
+    .lc-step {
+      background: #4CAF50;
+      color: white;
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .lc-arrow { color: #888; font-size: 16px; }
+  </style>
+</head>
+<body>
+
+<h1>🔗 Supply Chain DApp</h1>
+
+<!-- HOW TO RUN -->
+<div class="guide">
+  <h2>📖 How to Set Up & Run</h2>
+  <ol>
+    <li>Open <strong>Remix IDE</strong> at <a href="https://remix.ethereum.org" target="_blank">remix.ethereum.org</a></li>
+    <li>Create <code>contracts/SupplyChain.sol</code> and paste the contract code</li>
+    <li>In the <strong>Solidity Compiler</strong> tab, set version to <code>0.8.0</code> and click <em>Compile</em></li>
+    <li>In <strong>Deploy &amp; Run Transactions</strong>, set Environment to <code>Remix VM (Shanghai)</code> and click <em>Deploy</em></li>
+    <li>Copy the <strong>deployed contract address</strong> from the Deployed Contracts panel</li>
+    <li>In the <strong>Compiler</strong> tab, click the <em>ABI</em> button to copy the ABI JSON</li>
+    <li>Open this <code>index.html</code> file in your browser</li>
+    <li>Paste the <strong>contract address</strong> and <strong>ABI</strong> into the Setup section below, then click <em>Connect to Contract</em></li>
+    <li>Use the sections below to create products, pay, ship, and confirm receipt</li>
+  </ol>
+  <p class="note">💡 No MetaMask needed — the app connects automatically to Remix VM on <code>http://127.0.0.1:8545</code></p>
+
+  <!-- Lifecycle diagram -->
+  <div class="lifecycle">
+    <span class="lc-step">1. Create</span>
+    <span class="lc-arrow">→</span>
+    <span class="lc-step" style="background:#2196F3;">2. Pay</span>
+    <span class="lc-arrow">→</span>
+    <span class="lc-step" style="background:#FF9800;">3. Ship</span>
+    <span class="lc-arrow">→</span>
+    <span class="lc-step" style="background:#9C27B0;">4. Confirm</span>
+  </div>
+</div>
+
+<div id="message"></div>
+
+<!-- SETUP -->
+<div class="section">
+  <h2>⚙️ Setup</h2>
+  <label>Contract Address (from Remix)</label>
+  <input id="address" placeholder="0x..." />
+  <label>ABI (from Remix Compiler tab)</label>
+  <input id="abi" placeholder='[{"inputs":[],...}]' />
+  <button onclick="setup()">Connect to Contract</button>
+</div>
+
+<!-- CREATE PRODUCT -->
+<div class="section">
+  <h2>📦 Create Product</h2>
+  <label>Product Name</label>
+  <input id="pName" placeholder="e.g. Laptop" />
+  <label>Price (ETH)</label>
+  <input id="pPrice" type="number" placeholder="0.01" />
+  <button onclick="createProduct()">Create Product</button>
+</div>
+
+<!-- PAY -->
+<div class="section">
+  <h2>💳 Pay for Product</h2>
+  <label>Product ID</label>
+  <input id="payId" type="number" placeholder="1" />
+  <label>Amount (ETH) — must match the price exactly</label>
+  <input id="payAmt" type="number" placeholder="0.01" />
+  <button style="background:#2196F3;" onclick="pay()">Pay</button>
+</div>
+
+<!-- SHIP -->
+<div class="section">
+  <h2>🚚 Ship Product</h2>
+  <label>Product ID</label>
+  <input id="shipId" type="number" placeholder="1" />
+  <button style="background:#FF9800;" onclick="ship()">Ship</button>
+</div>
+
+<!-- CONFIRM RECEIPT -->
+<div class="section">
+  <h2>✅ Confirm Receipt</h2>
+  <label>Product ID</label>
+  <input id="rcvId" type="number" placeholder="1" />
+  <button style="background:#9C27B0;" onclick="confirm()">Confirm Receipt</button>
+</div>
+
+<!-- VIEW ALL -->
+<div class="section">
+  <h2>📋 All Products</h2>
+  <button onclick="loadAll()">Refresh List</button>
+  <br/><br/>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Name</th><th>Price (ETH)</th><th>State</th><th>Seller</th><th>Buyer</th></tr>
+    </thead>
+    <tbody id="list">
+      <tr><td colspan="6" style="text-align:center;color:#999;">No products yet</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+  let contract;
+  const STATES = ["Created", "Paid", "Shipped", "Received"];
+
+  function msg(text, type) {
+    const el = document.getElementById("message");
+    el.textContent = text;
+    el.className = type === "ok" ? "ok" : "err";
+    el.style.display = "block";
+    setTimeout(() => el.style.display = "none", 4000);
+  }
+
+  async function setup() {
+    const addr = document.getElementById("address").value.trim();
+    const abiText = document.getElementById("abi").value.trim();
+    if (!addr || !abiText) { msg("Please fill in address and ABI", "err"); return; }
+
+    let abi;
+    try { abi = JSON.parse(abiText); }
+    catch { msg("ABI is not valid JSON", "err"); return; }
+
+    try {
+      const provider = new ethers.providers.Web3Provider(window.ethereum);
+      await provider.send("eth_requestAccounts", []);
+      const signer = provider.getSigner();
+      contract = new ethers.Contract(addr, abi, signer);
+      msg("Connected to contract successfully!", "ok");
+    } catch(e) {
+      // Try without MetaMask (Remix VM)
+      try {
+        const provider = new ethers.providers.JsonRpcProvider("http://127.0.0.1:8545");
+        const signer = provider.getSigner();
+        contract = new ethers.Contract(addr, abi, signer);
+        msg("Connected (Remix VM)!", "ok");
+      } catch {
+        msg("Could not connect: " + e.message, "err");
+      }
+    }
+  }
+
+  function check() {
+    if (!contract) { msg("Connect to the contract first", "err"); return false; }
+    return true;
+  }
+
+  async function createProduct() {
+    if (!check()) return;
+    const name = document.getElementById("pName").value;
+    const price = document.getElementById("pPrice").value;
+    if (!name || !price) { msg("Fill in name and price", "err"); return; }
+    try {
+      msg("Creating product...");
+      const tx = await contract.createProduct(name, ethers.utils.parseEther(price));
+      await tx.wait();
+      msg("Product created!", "ok");
+      loadAll();
+    } catch(e) { msg(e.reason || e.message, "err"); }
+  }
+
+  async function pay() {
+    if (!check()) return;
+    const id = document.getElementById("payId").value;
+    const amt = document.getElementById("payAmt").value;
+    if (!id || !amt) { msg("Fill in ID and amount", "err"); return; }
+    try {
+      msg("Processing payment...");
+      const tx = await contract.payForProduct(parseInt(id), { value: ethers.utils.parseEther(amt) });
+      await tx.wait();
+      msg("Payment done!", "ok");
+      loadAll();
+    } catch(e) { msg(e.reason || e.message, "err"); }
+  }
+
+  async function ship() {
+    if (!check()) return;
+    const id = document.getElementById("shipId").value;
+    if (!id) { msg("Enter a product ID", "err"); return; }
+    try {
+      msg("Shipping...");
+      const tx = await contract.shipProduct(parseInt(id));
+      await tx.wait();
+      msg("Product shipped!", "ok");
+      loadAll();
+    } catch(e) { msg(e.reason || e.message, "err"); }
+  }
+
+  async function confirm() {
+    if (!check()) return;
+    const id = document.getElementById("rcvId").value;
+    if (!id) { msg("Enter a product ID", "err"); return; }
+    try {
+      msg("Confirming...");
+      const tx = await contract.confirmReceipt(parseInt(id));
+      await tx.wait();
+      msg("Receipt confirmed!", "ok");
+      loadAll();
+    } catch(e) { msg(e.reason || e.message, "err"); }
+  }
+
+  async function loadAll() {
+    if (!check()) return;
+    try {
+      const count = (await contract.productCount()).toNumber();
+      const tbody = document.getElementById("list");
+      if (count === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999;">No products yet</td></tr>';
+        return;
+      }
+      let rows = "";
+      for (let i = 1; i <= count; i++) {
+        const [id, name, price, state, seller, buyer] = await contract.getProduct(i);
+        rows += `<tr>
+          <td>${id}</td>
+          <td>${name}</td>
+          <td>${ethers.utils.formatEther(price)}</td>
+          <td>${STATES[state]}</td>
+          <td>${seller.slice(0,6)}...${seller.slice(-4)}</td>
+          <td>${buyer === ethers.constants.AddressZero ? "-" : buyer.slice(0,6)+"..."+buyer.slice(-4)}</td>
+        </tr>`;
+      }
+      tbody.innerHTML = rows;
+    } catch(e) { msg(e.message, "err"); }
+  }
+</script>
+</body>
+</html>
